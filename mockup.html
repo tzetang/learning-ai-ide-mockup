@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spec-Driven Learning IDE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- STYLES -->
+<style>
+/* ─── CSS Variables ─────────────────────────────────────────────────────── */
+:root {
+  --bg:              #0f1117;
+  --surface:         #1a1d27;
+  --surface-raised:  #21253a;
+  --border:          #2e3347;
+  --accent:          #6c8aff;
+  --accent-dim:      rgba(108,138,255,0.15);
+  --accent-glow:     rgba(108,138,255,0.3);
+  --success:         #3ecf8e;
+  --success-dim:     rgba(62,207,142,0.12);
+  --success-glow:    rgba(62,207,142,0.3);
+  --warning:         #f5a623;
+  --warning-dim:     rgba(245,166,35,0.12);
+  --error:           #ff5f57;
+  --error-dim:       rgba(255,95,87,0.12);
+  --text-primary:    #e8eaf0;
+  --text-secondary:  #7b8197;
+  --text-muted:      #4a5066;
+  --font-ui:         'Inter', system-ui, sans-serif;
+  --font-code:       'JetBrains Mono', 'Fira Code', monospace;
+  --transition:      150ms ease;
+  --radius:          6px;
+  --radius-sm:       4px;
+}
+
+/* ─── Reset ─────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ─── Scrollbars ─────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ─── App Shell ──────────────────────────────────────────────────────────── */
+#app {
+  display: grid;
+  grid-template-rows: 44px 1fr;
+  height: 100vh;
+  min-width: 1024px;
+}
+
+/* ─── Header ─────────────────────────────────────────────────────────────── */
+#header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  background: linear-gradient(180deg, #1e2235 0%, var(--surface) 100%);
+  border-bottom: 1px solid var(--border);
+  z-index: 10;
+}
+
+.header-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-code);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.3px;
+}
+
+.logo-mark {
+  width: 24px;
+  height: 24px;
+  background: var(--accent);
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bg);
+  flex-shrink: 0;
+}
+
+.header-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+
+.header-track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.track-badge {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(108,138,255,0.25);
+  border-radius: var(--radius-sm);
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 500;
+  font-family: var(--font-code);
+}
+
+.header-spacer { flex: 1; }
+
+.progress-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ex-counter {
+  font-family: var(--font-code);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.ex-counter span { color: var(--text-primary); font-weight: 500; }
+
+.progress-track {
+  width: 80px;
+  height: 4px;
+  background: var(--surface-raised);
+  border-radius: 99px;
+  overflow: visible;
+  position: relative;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+  transition: width 400ms ease;
+}
+
+.session-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 10px;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.session-btn:hover {
+  background: #272b40;
+  color: var(--text-primary);
+  border-color: #3d4460;
+}
+
+.session-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success-glow);
+}
+
+/* ─── Main Layout ─────────────────────────────────────────────────────────── */
+#main {
+  display: grid;
+  grid-template-columns: 26fr 48fr 26fr;
+  overflow: hidden;
+}
+
+/* ─── Panel Base ─────────────────────────────────────────────────────────── */
+.panel {
+  background: var(--surface);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.panel + .panel {
+  border-left: 1px solid var(--border);
+}
+
+/* Resize handle decoration */
+.panel-divider-handle {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  z-index: 5;
+  cursor: col-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.panel-divider-handle::after {
+  content: '';
+  width: 2px;
+  height: 40px;
+  background: var(--border);
+  border-radius: 99px;
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+.panel-divider-handle:hover::after { opacity: 1; }
+
+/* ─── Panel Header ───────────────────────────────────────────────────────── */
+.panel-header {
+  padding: 10px 14px 9px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.015);
+}
+
+.panel-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+/* ─── LEFT PANEL — Task ───────────────────────────────────────────────────── */
+#panel-task {
+  background: var(--surface);
+}
+
+.task-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Exercise list items */
+.ex-item {
+  padding: 10px 14px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  transition: var(--transition);
+  position: relative;
+}
+
+.ex-item:hover { background: rgba(255,255,255,0.03); }
+
+.ex-item.active {
+  background: var(--accent-dim);
+  border-left-color: var(--accent);
+}
+
+.ex-item.completed { border-left-color: var(--success); }
+.ex-item.completed .ex-item-title { color: var(--text-secondary); }
+
+.ex-item.locked { opacity: 0.55; cursor: not-allowed; }
+.ex-item.locked:hover { background: transparent; }
+
+.ex-item-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ex-status-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  flex-shrink: 0;
+  transition: var(--transition);
+}
+
+.ex-status-icon.completed {
+  background: var(--success-dim);
+  color: var(--success);
+  border: 1px solid rgba(62,207,142,0.3);
+}
+
+.ex-status-icon.active {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(108,138,255,0.3);
+  box-shadow: 0 0 8px rgba(108,138,255,0.2);
+}
+
+.ex-status-icon.locked {
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.ex-item-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  flex: 1;
+}
+
+.ex-item-num {
+  font-family: var(--font-code);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* Task description block */
+.task-desc-block {
+  padding: 10px 14px 4px;
+  display: none;
+  animation: slideDown 200ms ease forwards;
+}
+
+.task-desc-block.visible { display: block; }
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.task-desc-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  padding: 8px 10px;
+  background: rgba(255,255,255,0.025);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-top: 6px;
+}
+
+.task-desc-text code {
+  font-family: var(--font-code);
+  font-size: 11px;
+  background: var(--surface-raised);
+  color: var(--accent);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+/* Hints section */
+.hints-section {
+  padding: 8px 14px;
+  margin-top: 4px;
+  display: none;
+}
+
+.hints-section.visible { display: block; }
+
+.hints-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--warning);
+  cursor: pointer;
+  padding: 5px 8px;
+  border: 1px solid rgba(245,166,35,0.2);
+  border-radius: var(--radius-sm);
+  background: var(--warning-dim);
+  width: fit-content;
+  transition: var(--transition);
+  user-select: none;
+}
+
+.hints-toggle:hover {
+  background: rgba(245,166,35,0.18);
+  border-color: rgba(245,166,35,0.35);
+}
+
+.hints-list {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hint-item {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--warning-dim);
+  border: 1px solid rgba(245,166,35,0.2);
+  border-radius: var(--radius);
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  animation: hintIn 250ms ease forwards;
+}
+
+@keyframes hintIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.hint-num {
+  font-family: var(--font-code);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--warning);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* Next button */
+.task-panel-footer {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.btn-next {
+  width: 100%;
+  padding: 8px 14px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: var(--transition);
+}
+
+.btn-next:hover:not(:disabled) {
+  background: #7d9aff;
+  box-shadow: 0 0 16px var(--accent-glow);
+}
+
+.btn-next:disabled {
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  cursor: not-allowed;
+  border: 1px solid var(--border);
+}
+
+/* Lock tooltip */
+.lock-tooltip {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 9px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: var(--transition);
+  z-index: 100;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+}
+
+.lock-tooltip::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -5px;
+  transform: translateY(-50%);
+  border: 5px solid transparent;
+  border-right-color: var(--border);
+  border-left: none;
+}
+
+.ex-item.locked:hover .lock-tooltip { opacity: 1; }
+
+/* ─── CENTER PANEL — Editor ───────────────────────────────────────────────── */
+#panel-editor {
+  background: var(--surface-raised);
+  display: flex;
+  flex-direction: column;
+}
+
+/* File tabs */
+.editor-tabs {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 4px;
+  gap: 0;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.editor-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: var(--transition);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.editor-tab:hover { color: var(--text-secondary); }
+
+.editor-tab.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent);
+  background: rgba(108,138,255,0.06);
+}
+
+.tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+  flex-shrink: 0;
+}
+
+.tab-close {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: var(--text-muted);
+  transition: var(--transition);
+}
+
+.tab-close:hover { background: rgba(255,255,255,0.08); color: var(--text-secondary); }
+
+/* Toolbar */
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.btn-run {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-run:hover {
+  background: #7d9aff;
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.btn-reset {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-reset:hover {
+  background: rgba(255,255,255,0.04);
+  color: var(--text-primary);
+  border-color: #3d4460;
+}
+
+.toolbar-spacer { flex: 1; }
+
+.toolbar-info {
+  font-family: var(--font-code);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Code editor area */
+.editor-area {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 0;
+  background: var(--surface-raised);
+  position: relative;
+}
+
+.code-block {
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  white-space: pre;
+  padding: 0 20px 0 0;
+  tab-size: 2;
+}
+
+.code-line {
+  display: flex;
+  align-items: flex-start;
+}
+
+.line-num {
+  width: 40px;
+  padding: 0 12px 0 4px;
+  text-align: right;
+  color: var(--text-muted);
+  font-size: 12px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.line-content {
+  flex: 1;
+  padding-right: 12px;
+}
+
+/* Syntax highlighting stubs */
+.tok-keyword  { color: #c792ea; }
+.tok-string   { color: #c3e88d; }
+.tok-comment  { color: var(--text-muted); font-style: italic; }
+.tok-number   { color: #f78c6c; }
+.tok-property { color: #82aaff; }
+.tok-value    { color: #c3e88d; }
+.tok-operator { color: var(--text-secondary); }
+.tok-url      { color: var(--accent); }
+.tok-punct    { color: var(--text-secondary); }
+
+/* Cursor blink */
+.cursor {
+  display: inline-block;
+  width: 2px;
+  height: 14px;
+  background: var(--accent);
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+/* ─── Eval Result Bar ─────────────────────────────────────────────────────── */
+#eval-bar {
+  border-top: 1px solid var(--border);
+  padding: 9px 14px;
+  flex-shrink: 0;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+#eval-bar.state-passed {
+  background: var(--success-dim);
+  border-top-color: rgba(62,207,142,0.3);
+}
+
+#eval-bar.state-failed {
+  background: var(--error-dim);
+  border-top-color: rgba(255,95,87,0.25);
+}
+
+#eval-bar.state-running {
+  background: rgba(108,138,255,0.06);
+  border-top-color: rgba(108,138,255,0.25);
+}
+
+.eval-run-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  cursor: pointer;
+  transition: var(--transition);
+  flex-shrink: 0;
+}
+
+.eval-run-btn:hover {
+  background: #272b40;
+  color: var(--text-primary);
+  border-color: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+.eval-run-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.eval-status-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.eval-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-code);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.eval-badge.passed {
+  background: var(--success-dim);
+  color: var(--success);
+  border: 1px solid rgba(62,207,142,0.3);
+  box-shadow: 0 0 8px var(--success-glow);
+}
+
+.eval-badge.failed {
+  background: var(--error-dim);
+  color: var(--error);
+  border: 1px solid rgba(255,95,87,0.25);
+}
+
+.eval-badge.running {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(108,138,255,0.3);
+}
+
+.eval-checks {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.check-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  transition: var(--transition);
+}
+
+.check-chip.passed {
+  color: var(--success);
+  background: var(--success-dim);
+  border-color: rgba(62,207,142,0.25);
+}
+
+.check-chip.failed {
+  color: var(--error);
+  background: var(--error-dim);
+  border-color: rgba(255,95,87,0.2);
+}
+
+/* Pulse animation for running */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+.pulsing { animation: pulse 1.2s ease infinite; }
+
+/* ─── RIGHT PANEL — Side ──────────────────────────────────────────────────── */
+#panel-side {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Tab strip */
+.side-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.015);
+}
+
+.side-tab {
+  flex: 1;
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  text-align: center;
+  border-bottom: 2px solid transparent;
+  transition: var(--transition);
+  user-select: none;
+}
+
+.side-tab:hover { color: var(--text-secondary); }
+
+.side-tab.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent);
+}
+
+.side-tab-content {
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.side-tab-content.active { display: flex; }
+
+/* Coach chat */
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chat-message {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: msgIn 200ms ease forwards;
+}
+
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.chat-message.coach { align-items: flex-start; }
+.chat-message.learner { align-items: flex-end; }
+
+.msg-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 0 4px;
+}
+
+.msg-bubble {
+  max-width: 88%;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.coach .msg-bubble {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 2px var(--radius) var(--radius) var(--radius);
+}
+
+.learner .msg-bubble {
+  background: var(--accent-dim);
+  color: var(--text-primary);
+  border: 1px solid rgba(108,138,255,0.2);
+  border-radius: var(--radius) 2px var(--radius) var(--radius);
+}
+
+.coach .msg-bubble code {
+  font-family: var(--font-code);
+  font-size: 11px;
+  background: rgba(255,255,255,0.06);
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+/* Chat input */
+.chat-input-row {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.chat-input {
+  flex: 1;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 7px 10px;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  outline: none;
+  transition: var(--transition);
+  resize: none;
+  height: 34px;
+  line-height: 1.4;
+}
+
+.chat-input::placeholder { color: var(--text-muted); }
+
+.chat-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-dim);
+}
+
+.chat-send-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius);
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: var(--transition);
+}
+
+.chat-send-btn:hover {
+  background: #7d9aff;
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+/* Terminal */
+.terminal-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: #0a0c12;
+  font-family: var(--font-code);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.term-line {
+  color: #a8afc4;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.term-prompt { color: var(--success); }
+.term-cmd    { color: var(--text-primary); }
+.term-warn   { color: var(--warning); }
+.term-output { color: #7b8197; }
+.term-error  { color: var(--error); }
+.term-status-ok  { color: var(--success); font-weight: 600; }
+.term-status-err { color: var(--error); font-weight: 600; }
+.term-url    { color: var(--accent); }
+.term-json   { color: #c3e88d; }
+
+.term-cursor-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.term-toolbar {
+  padding: 7px 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 7px;
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.015);
+}
+
+.term-btn {
+  padding: 3px 9px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--font-code);
+  font-size: 11px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.term-btn:hover {
+  background: #272b40;
+  color: var(--text-secondary);
+  border-color: #3d4460;
+}
+
+.term-btn.active {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border-color: rgba(108,138,255,0.3);
+}
+
+/* ─── Crossfade transition ───────────────────────────────────────────────── */
+.fade-in {
+  animation: fadeIn 180ms ease forwards;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+</style>
+</head>
+<body>
+
+<!-- MARKUP -->
+<div id="app">
+
+  <!-- ── Header ── -->
+  <header id="header">
+    <div class="header-logo">
+      <div class="logo-mark">SD</div>
+      <span>SpecLearn</span>
+    </div>
+    <div class="header-divider"></div>
+    <div class="header-track">
+      <span>Track:</span>
+      <span class="track-badge">Spec-Driven Dev</span>
+    </div>
+    <div class="header-spacer"></div>
+    <div class="progress-group">
+      <span class="ex-counter">Ex <span id="ex-counter-num">2</span>/4</span>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill" style="width: 25%"></div>
+      </div>
+    </div>
+    <div class="header-divider"></div>
+    <button class="session-btn">
+      <span class="session-dot"></span>
+      Session active
+    </button>
+  </header>
+
+  <!-- ── Main Three-Panel Layout ── -->
+  <main id="main">
+
+    <!-- ── LEFT: Task Panel ── -->
+    <section class="panel" id="panel-task">
+      <div class="panel-header">
+        <span class="panel-title">Exercises</span>
+      </div>
+
+      <div class="task-panel-body" id="task-panel-body">
+        <!-- exercises rendered by JS -->
+      </div>
+
+      <div class="task-panel-footer">
+        <button class="btn-next" id="btn-next" disabled>
+          Next Exercise →
+        </button>
+      </div>
+
+      <div class="panel-divider-handle"></div>
+    </section>
+
+    <!-- ── CENTER: Editor Panel ── -->
+    <section class="panel" id="panel-editor">
+
+      <!-- File tabs -->
+      <div class="editor-tabs" id="editor-tabs">
+        <div class="editor-tab active" data-tab="main">
+          <span class="tab-dot"></span>
+          <span id="editor-tab-name">openapi.yaml</span>
+          <span class="tab-close">✕</span>
+        </div>
+        <div class="editor-tab" data-tab="readme">
+          README.md
+          <span class="tab-close">✕</span>
+        </div>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="editor-toolbar">
+        <button class="btn-run" id="btn-run">▶ Run</button>
+        <button class="btn-reset">↺ Reset</button>
+        <div class="toolbar-spacer"></div>
+        <span class="toolbar-info" id="toolbar-info">YAML · UTF-8 · LF</span>
+      </div>
+
+      <!-- Code area -->
+      <div class="editor-area" id="editor-area">
+        <div class="code-block" id="code-block">
+          <!-- code lines rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Eval bar -->
+      <div id="eval-bar" class="state-failed">
+        <button class="eval-run-btn" id="eval-run-btn">▶ Run Evaluation</button>
+        <div class="eval-status-text" id="eval-status-text">
+          <!-- rendered by JS -->
+        </div>
+        <div class="eval-checks" id="eval-checks">
+          <!-- rendered by JS -->
+        </div>
+      </div>
+
+      <div class="panel-divider-handle"></div>
+    </section>
+
+    <!-- ── RIGHT: Side Panel ── -->
+    <section class="panel" id="panel-side">
+
+      <!-- Tabs -->
+      <div class="side-tabs">
+        <div class="side-tab active" data-side-tab="coach" id="tab-coach">Coach</div>
+        <div class="side-tab" data-side-tab="terminal" id="tab-terminal">Terminal</div>
+      </div>
+
+      <!-- Coach Tab -->
+      <div class="side-tab-content active" id="side-coach">
+        <div class="chat-messages" id="chat-messages">
+          <!-- messages rendered by JS -->
+        </div>
+        <div class="chat-input-row">
+          <input class="chat-input" id="chat-input" type="text" placeholder="Reply to coach…" />
+          <button class="chat-send-btn" id="chat-send-btn" title="Send">➤</button>
+        </div>
+      </div>
+
+      <!-- Terminal Tab -->
+      <div class="side-tab-content" id="side-terminal">
+        <div class="terminal-area" id="terminal-area">
+          <!-- rendered by JS -->
+        </div>
+        <div class="term-toolbar">
+          <button class="term-btn active" id="term-btn-prism" data-term="prism">prism output</button>
+          <button class="term-btn" id="term-btn-idle" data-term="idle">idle</button>
+          <button class="term-btn" id="term-btn-run" data-term="running">running…</button>
+        </div>
+      </div>
+
+    </section>
+  </main>
+</div>
+
+<!-- SCRIPTS -->
+<script>
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  DATA
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+const exercises = [
+  {
+    id: 1,
+    title: "Design Your Spec",
+    status: "completed",
+    description: "Write an OpenAPI 3.1 spec for a Todo API. Define paths for listing, creating, reading, updating, and deleting todos.",
+    tabName: "openapi.yaml",
+    toolbarInfo: "YAML · UTF-8 · LF",
+    starterCode: [
+      { text: 'openapi: "3.1.0"', tokens: [{t:'tok-property',v:'openapi'},{t:'',v:': '},{t:'tok-string',v:'"3.1.0"'}] },
+      { text: 'info:',            tokens: [{t:'tok-property',v:'info'},{t:'',v:':'}] },
+      { text: '  title: Todo API',tokens: [{t:'',v:'  '},{t:'tok-property',v:'title'},{t:'',v:': '},{t:'tok-string',v:'Todo API'}] },
+      { text: '  version: "1.0.0"',tokens:[{t:'',v:'  '},{t:'tok-property',v:'version'},{t:'',v:': '},{t:'tok-string',v:'"1.0.0"'}] },
+      { text: 'paths:',           tokens: [{t:'tok-property',v:'paths'},{t:'',v:':'}] },
+      { text: '  /todos:',        tokens: [{t:'',v:'  '},{t:'tok-url',v:'/todos'},{t:'',v:':'}] },
+      { text: '    get:',         tokens: [{t:'',v:'    '},{t:'tok-keyword',v:'get'},{t:'',v:':'}] },
+      { text: '      summary: List all todos', tokens:[{t:'',v:'      '},{t:'tok-property',v:'summary'},{t:'',v:': '},{t:'tok-string',v:'List all todos'}] },
+      { text: '      operationId: listTodos', tokens:[{t:'',v:'      '},{t:'tok-property',v:'operationId'},{t:'',v:': '},{t:'tok-value',v:'listTodos'}] },
+      { text: '      responses:',  tokens:[{t:'',v:'      '},{t:'tok-property',v:'responses'},{t:'',v:':'}] },
+      { text: "        '200':",    tokens:[{t:'',v:"        '"},{t:'tok-number',v:'200'},{t:'',v:"':"}] },
+      { text: '          description: A list of todos', tokens:[{t:'',v:'          '},{t:'tok-property',v:'description'},{t:'',v:': '},{t:'tok-string',v:'A list of todos'}] },
+      { text: '    post:',         tokens:[{t:'',v:'    '},{t:'tok-keyword',v:'post'},{t:'',v:':'}] },
+      { text: '      summary: Create a todo', tokens:[{t:'',v:'      '},{t:'tok-property',v:'summary'},{t:'',v:': '},{t:'tok-string',v:'Create a todo'}] },
+      { text: '      operationId: createTodo', tokens:[{t:'',v:'      '},{t:'tok-property',v:'operationId'},{t:'',v:': '},{t:'tok-value',v:'createTodo'}] },
+      { text: '      responses:',  tokens:[{t:'',v:'      '},{t:'tok-property',v:'responses'},{t:'',v:':'}] },
+      { text: "        '201':",    tokens:[{t:'',v:"        '"},{t:'tok-number',v:'201'},{t:'',v:"':"}] },
+      { text: '          description: Todo created', tokens:[{t:'',v:'          '},{t:'tok-property',v:'description'},{t:'',v:': '},{t:'tok-string',v:'Todo created'}] },
+    ],
+    evalState: "passed",
+    evalChecks: [
+      { label: "Valid OpenAPI 3.1 syntax", passed: true },
+      { label: "Zero Spectral errors",     passed: true },
+      { label: "5 CRUD endpoints defined", passed: true },
+      { label: "Todo schema with 4+ fields",passed: true },
+    ],
+    evalTime: "1.2s",
+    coachOpener: "Nice — you nailed the spec design. What did you notice about how Spectral caught your schema issues before you ran a single line of code?",
+    hints: [
+      "OpenAPI 3.1 uses JSON Schema 2020-12. Make sure your schema $ref points to the correct components block.",
+      "Spectral's oas ruleset checks for missing operationId — add one to every operation to keep it clean.",
+      "Use nullable: false explicitly for required fields — it prevents edge-case 422s from Prism later.",
+    ],
+  },
+  {
+    id: 2,
+    title: "Run a Mock Server",
+    status: "active",
+    description: "Use Prism to start a mock server from your spec, then verify it responds correctly to requests. Run: `prism mock openapi.yaml`",
+    tabName: "openapi.yaml",
+    toolbarInfo: "YAML · UTF-8 · LF",
+    starterCode: [
+      { text: '# Your spec is ready. Now start the mock server.', tokens:[{t:'tok-comment',v:'# Your spec is ready. Now start the mock server.'}] },
+      { text: '# In the terminal panel, run:',  tokens:[{t:'tok-comment',v:'# In the terminal panel, run:'}] },
+      { text: '#   prism mock openapi.yaml --port 4010', tokens:[{t:'tok-comment',v:'#   prism mock openapi.yaml --port 4010'}] },
+      { text: '#',  tokens:[{t:'tok-comment',v:'#'}] },
+      { text: '# Then test it with:', tokens:[{t:'tok-comment',v:'# Then test it with:'}] },
+      { text: '#   curl http://localhost:4010/todos', tokens:[{t:'tok-comment',v:'#   curl http://localhost:4010/todos'}] },
+      { text: '#   curl -X POST http://localhost:4010/todos \\', tokens:[{t:'tok-comment',v:'#   curl -X POST http://localhost:4010/todos \\'}] },
+      { text: '#     -H "Content-Type: application/json" \\', tokens:[{t:'tok-comment',v:'#     -H "Content-Type: application/json" \\'}] },
+      { text: "#     -d '{\"title\": \"my first todo\"}'", tokens:[{t:'tok-comment',v:"#     -d '{\"title\": \"my first todo\"}'"}] },
+    ],
+    evalState: "failed",
+    evalChecks: [
+      { label: "GET /todos returns 200",          passed: true },
+      { label: "POST /todos returns 201",         passed: false },
+      { label: "GET /todos/unknown returns 404",  passed: false },
+    ],
+    evalTime: "0.8s",
+    coachOpener: "I can see 2 checks are failing. What does the terminal output say when you POST to /todos? What status code is Prism returning?",
+    hints: [
+      "Check your POST /todos schema — Prism validates the request body against your requestBody definition before routing.",
+      "The 422 means your request doesn't match the schema. Is `completed` required in your Todo schema? If so, include it in the curl body.",
+      "Alternatively, make `completed` optional with a default value — that's usually better API design anyway.",
+    ],
+  },
+  {
+    id: 3,
+    title: "Implement the API",
+    status: "locked",
+    description: "Build a Node.js Express server that implements your OpenAPI spec. Use in-memory storage. Your server must run on port 3001.",
+    tabName: "server.js",
+    toolbarInfo: "JavaScript · UTF-8 · LF",
+    starterCode: [
+      { text: "const express = require('express');", tokens:[{t:'tok-keyword',v:'const'},{t:'',v:' express = '},{t:'tok-keyword',v:'require'},{t:'',v:"("},{t:'tok-string',v:"'express'"},{t:'',v:');'}] },
+      { text: "const app = express();", tokens:[{t:'tok-keyword',v:'const'},{t:'',v:' app = express();'}] },
+      { text: "app.use(express.json());", tokens:[{t:'',v:'app.use(express.json());'}] },
+      { text: '', tokens:[{t:'',v:''}] },
+      { text: "const todos = [];", tokens:[{t:'tok-keyword',v:'const'},{t:'',v:' todos = [];'}] },
+      { text: '', tokens:[{t:'',v:''}] },
+      { text: "// Implement your routes here", tokens:[{t:'tok-comment',v:'// Implement your routes here'}] },
+      { text: '', tokens:[{t:'',v:''}] },
+      { text: "app.listen(3001, () => console.log('Running on :3001'));", tokens:[{t:'',v:'app.listen('},{t:'tok-number',v:'3001'},{t:'',v:", () => console.log("},{t:'tok-string',v:"'Running on :3001'"},{t:'',v:'));'}] },
+    ],
+    evalState: "idle",
+    evalChecks: [],
+    evalTime: null,
+    coachOpener: "Let's build the real thing. Before you write any route handlers — what does Dredd actually check? How is that different from the Prism mock test?",
+    hints: [
+      "Start with GET /todos — just return the in-memory array. Make sure you set Content-Type: application/json.",
+      "For POST /todos, generate an id with Date.now().toString(36) to keep it simple without a database.",
+      "Dredd sends real HTTP requests and validates responses against your schema — it catches type mismatches that unit tests miss.",
+    ],
+  },
+  {
+    id: 4,
+    title: "Property-Based Validation",
+    status: "locked",
+    description: "Run Schemathesis to auto-generate hundreds of test cases from your spec and verify your implementation handles all edge cases.",
+    tabName: "run-tests.sh",
+    toolbarInfo: "Shell · UTF-8 · LF",
+    starterCode: [
+      { text: '# Schemathesis will auto-generate test cases.', tokens:[{t:'tok-comment',v:'# Schemathesis will auto-generate test cases.'}] },
+      { text: '# Run from the terminal:', tokens:[{t:'tok-comment',v:'# Run from the terminal:'}] },
+      { text: '#   schemathesis run openapi.yaml \\', tokens:[{t:'tok-comment',v:'#   schemathesis run openapi.yaml \\'}] },
+      { text: '#     --url http://localhost:3001 \\', tokens:[{t:'tok-comment',v:'#     --url http://localhost:3001 \\'}] },
+      { text: '#     --checks all', tokens:[{t:'tok-comment',v:'#     --checks all'}] },
+    ],
+    evalState: "idle",
+    evalChecks: [],
+    evalTime: null,
+    coachOpener: "Schemathesis is about to throw everything at your API. What kind of edge cases do you think it might find?",
+    hints: [
+      "Schemathesis uses hypothesis-based generation — it tries things like empty strings, very long strings, null bytes, and unicode extremes.",
+      "The --checks all flag enables: not_a_server_error, status_code_conformance, content_type_conformance, response_schema_conformance.",
+      "If Schemathesis finds a 500 error, add that exact case as a regression test. Property-based tests tell you where to add unit tests.",
+    ],
+  },
+];
+
+const mockConversation = [
+  { role: "coach",   text: "I can see 2 checks are failing. What does the terminal output say when you POST to /todos? What status code is Prism returning?" },
+  { role: "learner", text: "It's returning 422 Unprocessable Entity" },
+  { role: "coach",   text: "Good observation. Prism returns 422 when the request body doesn't match your schema. Look at your requestBody definition for POST /todos — what fields does your schema require?" },
+  { role: "learner", text: "It requires title and completed" },
+  { role: "coach",   text: "Right. But your curl command only sends `title`. What do you think you need to change — the request, or the schema?" },
+];
+
+const terminalStates = {
+  idle: () => `<div class="term-cursor-line"><span class="term-prompt">$</span><span class="term-cmd"> </span><span class="cursor"></span></div>`,
+
+  running: () => `<span class="term-prompt">$</span><span class="term-cmd"> prism mock openapi.yaml --port 4010</span>
+<span class="term-output pulsing">  Starting mock server…</span>
+<span class="term-output pulsing">  Loading spec…</span>`,
+
+  prism: () => `<span class="term-prompt">$</span> <span class="term-cmd">prism mock openapi.yaml --port 4010</span>
+
+<span class="term-warn">  ›   Warning: 'prism mock' is starting with no auth</span>
+<span class="term-status-ok">  ›   Mock server running at</span> <span class="term-url">http://localhost:4010</span>
+
+<span class="term-prompt">$</span> <span class="term-cmd">curl http://localhost:4010/todos</span>
+<span class="term-json">[{"id":"1a2b","title":"Buy groceries","completed":false},
+ {"id":"3c4d","title":"Write tests","completed":true}]</span>
+
+<span class="term-prompt">$</span> <span class="term-cmd">curl -X POST http://localhost:4010/todos \\
+    -H "Content-Type: application/json" \\
+    -d '{"title": "test"}'</span>
+
+<span class="term-status-err">[422 Unprocessable Entity]</span>
+<span class="term-json">{"type": "https://stoplight.io/prism/errors#UNPROCESSABLE_ENTITY",
+ "title": "Request body is invalid",
+ "status": 422,
+ "detail": "Your request body is not valid and cannot be sent to the server."}</span>
+
+<span class="term-cursor-line"><span class="term-prompt">$</span> <span class="cursor"></span></span>`
+};
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  STATE
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+let state = {
+  activeExercise: 1,       // 1-indexed
+  hintCounts: [0, 0, 0, 0],
+  hintsOpen: [false, false, false, false],
+  evalRunning: false,
+  terminalState: 'prism',
+  sideTab: 'coach',
+  chatSent: false,
+};
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  RENDER HELPERS
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+function renderTokens(tokens) {
+  return tokens.map(tok => {
+    const escaped = tok.v
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;');
+    return tok.t ? `<span class="${tok.t}">${escaped}</span>` : escaped;
+  }).join('');
+}
+
+function renderCode(lines) {
+  return lines.map((line, i) =>
+    `<div class="code-line">` +
+      `<span class="line-num">${i + 1}</span>` +
+      `<span class="line-content">${renderTokens(line.tokens)}</span>` +
+    `</div>`
+  ).join('');
+}
+
+function statusIcon(status) {
+  if (status === 'completed') return '<span class="ex-status-icon completed">✓</span>';
+  if (status === 'active')    return '<span class="ex-status-icon active">●</span>';
+  return '<span class="ex-status-icon locked">🔒</span>';
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  RENDER: TASK PANEL
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+function renderTaskPanel() {
+  const body = document.getElementById('task-panel-body');
+  const activeEx = exercises[state.activeExercise - 1];
+  let html = '';
+
+  exercises.forEach((ex, i) => {
+    const idx = i; // 0-based
+    const isActive = ex.status === 'active' || ex.id === state.activeExercise;
+    const statusClass = ex.status === 'active' && ex.id !== state.activeExercise
+      ? 'active'
+      : (ex.id === state.activeExercise ? 'active' : ex.status);
+
+    const itemClass = ['ex-item', ex.status].join(' ');
+
+    html += `<div class="${itemClass}" data-ex="${ex.id}">`;
+
+    // Lock tooltip for locked exercises
+    if (ex.status === 'locked') {
+      html += `<div class="lock-tooltip">🔒 Complete exercise ${ex.id - 1} first.</div>`;
+    }
+
+    html += `<div class="ex-item-header">
+      ${statusIcon(ex.status)}
+      <span class="ex-item-title">${ex.title}</span>
+      <span class="ex-item-num">${ex.id}</span>
+    </div>`;
+    html += `</div>`;
+
+    // Task description (for active exercise)
+    if (ex.id === state.activeExercise) {
+      html += `<div class="task-desc-block visible" data-desc="${ex.id}">
+        <div class="task-desc-text">${formatDesc(ex.description)}</div>
+      </div>`;
+
+      // Hints section
+      const hintCount = state.hintCounts[i];
+      html += `<div class="hints-section visible" data-hints="${ex.id}">
+        <div class="hints-toggle" id="hint-toggle-${ex.id}">
+          <span>💡</span>
+          <span id="hint-btn-text-${ex.id}">${hintCount === 0 ? 'Need a hint?' : `Hints (${hintCount}/${ex.hints.length})`}</span>
+        </div>
+        <div class="hints-list" id="hints-list-${ex.id}">
+          ${ex.hints.slice(0, hintCount).map((h, hi) =>
+            `<div class="hint-item">
+              <span class="hint-num">H${hi+1}</span>
+              <span>${h}</span>
+            </div>`
+          ).join('')}
+        </div>
+      </div>`;
+    }
+  });
+
+  body.innerHTML = html;
+
+  // Bind exercise click events
+  body.querySelectorAll('.ex-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const id = parseInt(el.dataset.ex);
+      const ex = exercises.find(e => e.id === id);
+      if (ex.status === 'locked') return;
+      selectExercise(id);
+    });
+  });
+
+  // Bind hint toggles
+  const activeHintToggle = document.getElementById(`hint-toggle-${state.activeExercise}`);
+  if (activeHintToggle) {
+    activeHintToggle.addEventListener('click', () => revealHint(state.activeExercise));
+  }
+
+  // Next button state
+  const nextBtn = document.getElementById('btn-next');
+  const currentEx = exercises[state.activeExercise - 1];
+  const canNext = currentEx.evalState === 'passed' && state.activeExercise < 4;
+  nextBtn.disabled = !canNext;
+}
+
+function formatDesc(text) {
+  // Wrap backtick strings in <code>
+  return text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  RENDER: EDITOR
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+function renderEditor() {
+  const ex = exercises[state.activeExercise - 1];
+  document.getElementById('code-block').innerHTML = renderCode(ex.starterCode);
+  document.getElementById('editor-tab-name').textContent = ex.tabName;
+  document.getElementById('toolbar-info').textContent = ex.toolbarInfo;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  RENDER: EVAL BAR
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+function renderEvalBar(overrideState) {
+  const ex = exercises[state.activeExercise - 1];
+  const bar = document.getElementById('eval-bar');
+  const statusText = document.getElementById('eval-status-text');
+  const checksEl = document.getElementById('eval-checks');
+  const runBtn = document.getElementById('eval-run-btn');
+  const evalState = overrideState || ex.evalState;
+
+  // Remove state classes
+  bar.classList.remove('state-passed', 'state-failed', 'state-running', 'state-idle');
+
+  if (evalState === 'idle') {
+    bar.classList.add('state-idle');
+    statusText.innerHTML = '<span style="color:var(--text-muted); font-size:12px;">No evaluation run yet.</span>';
+    checksEl.innerHTML = '';
+    runBtn.disabled = false;
+  } else if (evalState === 'running') {
+    bar.classList.add('state-running');
+    statusText.innerHTML = `<span class="eval-badge running pulsing">⟳ Running</span><span class="pulsing">Running Spectral lint…</span>`;
+    checksEl.innerHTML = '';
+    runBtn.disabled = true;
+  } else if (evalState === 'passed') {
+    bar.classList.add('state-passed');
+    const count = ex.evalChecks.length;
+    statusText.innerHTML = `<span class="eval-badge passed">✓ ${count}/${count} passed</span><span style="color:var(--text-muted)">· ${ex.evalTime}</span>`;
+    checksEl.innerHTML = ex.evalChecks.map(c =>
+      `<span class="check-chip passed">✓ ${c.label}</span>`
+    ).join('');
+    runBtn.disabled = false;
+  } else if (evalState === 'failed') {
+    bar.classList.add('state-failed');
+    const passed = ex.evalChecks.filter(c => c.passed).length;
+    const total  = ex.evalChecks.length;
+    statusText.innerHTML = `<span class="eval-badge failed">✗ ${passed}/${total} passed</span><span style="color:var(--text-muted)">· ${ex.evalTime}</span>`;
+    checksEl.innerHTML = ex.evalChecks.map(c =>
+      `<span class="check-chip ${c.passed ? 'passed' : 'failed'}">${c.passed ? '✓' : '✗'} ${c.label}</span>`
+    ).join('');
+    runBtn.disabled = false;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  RENDER: CHAT
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+function renderChat(msgs) {
+  const container = document.getElementById('chat-messages');
+  container.innerHTML = msgs.map(m => `
+    <div class="chat-message ${m.role}">
+      <div class="msg-label">${m.role === 'coach' ? '🤖 Coach' : '🧑 You'}</div>
+      <div class="msg-bubble">${formatMsgText(m.text)}</div>
+    </div>
+  `).join('');
+  container.scrollTop = container.scrollHeight;
+}
+
+function formatMsgText(text) {
+  return text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+function appendChatMessage(role, text) {
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = `chat-message ${role} fade-in`;
+  div.innerHTML = `
+    <div class="msg-label">${role === 'coach' ? '🤖 Coach' : '🧑 You'}</div>
+    <div class="msg-bubble">${formatMsgText(text)}</div>
+  `;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  RENDER: TERMINAL
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+function renderTerminal(termState) {
+  const area = document.getElementById('terminal-area');
+  area.innerHTML = `<div class="term-line">${terminalStates[termState]()}</div>`;
+
+  // Update button states
+  document.querySelectorAll('.term-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.term === termState);
+  });
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  RENDER: HEADER PROGRESS
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+function renderHeader() {
+  const ex = exercises[state.activeExercise - 1];
+  document.getElementById('ex-counter-num').textContent = state.activeExercise;
+
+  // Progress = completed exercises / total
+  const completedCount = exercises.filter(e => e.status === 'completed').length;
+  const pct = (completedCount / exercises.length) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  ACTIONS
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+function selectExercise(id) {
+  state.activeExercise = id;
+  state.chatSent = false;
+
+  // Load the conversation for this exercise
+  const ex = exercises[id - 1];
+  // For exercise 2, use mock conversation; others use just opener
+  const msgs = (id === 2)
+    ? mockConversation
+    : [{ role: 'coach', text: ex.coachOpener }];
+
+  renderTaskPanel();
+  renderEditor();
+  renderEvalBar();
+  renderChat(msgs);
+  renderHeader();
+}
+
+function revealHint(exId) {
+  const idx = exId - 1;
+  const ex = exercises[idx];
+  if (state.hintCounts[idx] < ex.hints.length) {
+    state.hintCounts[idx]++;
+    // Re-render task panel
+    renderTaskPanel();
+  }
+}
+
+function runEval() {
+  if (state.evalRunning) return;
+  state.evalRunning = true;
+
+  renderEvalBar('running');
+  const runBtn = document.getElementById('eval-run-btn');
+  runBtn.disabled = true;
+
+  setTimeout(() => {
+    state.evalRunning = false;
+    renderEvalBar(); // back to real state
+  }, 1500);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  EVENT WIRING
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+// Eval run button
+document.getElementById('eval-run-btn').addEventListener('click', () => {
+  runEval();
+});
+
+// Toolbar Run button
+document.getElementById('btn-run').addEventListener('click', () => {
+  runEval();
+});
+
+// Next exercise button
+document.getElementById('btn-next').addEventListener('click', () => {
+  const next = state.activeExercise + 1;
+  if (next <= 4) selectExercise(next);
+});
+
+// Side tabs
+document.querySelectorAll('.side-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.sideTab;
+    state.sideTab = target;
+
+    document.querySelectorAll('.side-tab').forEach(t =>
+      t.classList.toggle('active', t.dataset.sideTab === target)
+    );
+
+    document.querySelectorAll('.side-tab-content').forEach(c => {
+      const isTarget = c.id === 'side-' + target;
+      c.classList.toggle('active', isTarget);
+      if (isTarget) c.classList.add('fade-in');
+    });
+  });
+});
+
+// Terminal state buttons
+document.querySelectorAll('.term-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.terminalState = btn.dataset.term;
+    renderTerminal(state.terminalState);
+  });
+});
+
+// Chat send
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  appendChatMessage('learner', text);
+  input.value = '';
+
+  // Simulate coach reply after short delay
+  setTimeout(() => {
+    const reply = state.chatSent
+      ? "Keep experimenting — the error message is telling you exactly what to fix. What part of the schema needs updating?"
+      : "That's exactly the right question to ask. Which approach keeps your API more flexible for clients?";
+    state.chatSent = true;
+    appendChatMessage('coach', reply);
+  }, 700);
+}
+
+document.getElementById('chat-send-btn').addEventListener('click', sendChat);
+
+document.getElementById('chat-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendChat();
+  }
+});
+
+// Editor tab clicks (decorative)
+document.querySelectorAll('.editor-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.editor-tab').forEach(t =>
+      t.classList.toggle('active', t === tab)
+    );
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────── *
+ *  INIT
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+// Set initial active exercise to 2 (the interesting one)
+state.activeExercise = 2;
+
+renderTaskPanel();
+renderEditor();
+renderEvalBar();
+renderChat(mockConversation);
+renderHeader();
+renderTerminal(state.terminalState);
+</script>
+</body>
+</html>
